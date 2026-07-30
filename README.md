@@ -1,6 +1,6 @@
 # Local LLM Starter
 
-A small Windows-friendly command-line client for experimenting with local LLMs through [Ollama](https://ollama.com/). It deliberately has no Python dependencies: Ollama handles model downloads, quantization, GPU offload, and serving; this project provides a transparent, hackable text interface.
+A small Windows-friendly command-line client for experimenting with local models and testing small tasks through [Ollama](https://ollama.com/). It deliberately has no Python dependencies: Ollama handles model downloads, quantization, GPU offload, and serving; this project provides a transparent, hackable text interface.
 
 ## Why this shape
 
@@ -71,4 +71,3 @@ The executable will be at `dist/local-llm.exe`. Ollama must still be installed a
 2. Log model, prompt, response time, and a simple pass/fail score.
 3. Add a local document index only when a chat-only workflow is solid.
 4. Add a desktop UI (for example, a small Tkinter or Tauri shell) after the CLI interaction design has settled.
-
