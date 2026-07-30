@@ -1,0 +1,74 @@
+# Local LLM Starter
+
+A small Windows-friendly command-line client for experimenting with local LLMs through [Ollama](https://ollama.com/). It deliberately has no Python dependencies: Ollama handles model downloads, quantization, GPU offload, and serving; this project provides a transparent, hackable text interface.
+
+## Why this shape
+
+- **Fast swapping:** use any Ollama-compatible model by name.
+- **Low operational overhead:** one local server, one model cache, one HTTP API.
+- **Easy to grow:** the CLI code is a clean seam for a later desktop UI, RAG, tools, or evaluation harness.
+
+## Recommended starting models for this PC
+
+Your RTX 3080 (10 GB VRAM) and 32 GB system memory are best matched by quantized 7B–9B models.
+
+| Use | Start with | Then try |
+|---|---|---|
+| General work and chat | `qwen3:8b` | `gemma3:4b`, `llama3.1:8b` |
+| Coding | `qwen2.5-coder:7b` | `qwen3:8b` |
+| Fast, small tasks | `gemma3:4b` | `phi4-mini` |
+
+Avoid treating model sizes as an intelligence score. For routine business work, test a few representative prompts against two or three models and keep the one that is most reliable at your actual tasks.
+
+## Quick start
+
+1. Install Ollama for Windows from <https://ollama.com/download>.
+2. In PowerShell, download a first model:
+
+   ```powershell
+   ollama pull qwen3:8b
+   ```
+
+3. Run the chat client:
+
+   ```powershell
+   py -m local_llm chat --model qwen3:8b
+   ```
+
+Useful commands:
+
+```powershell
+py -m local_llm models
+py -m local_llm status
+py -m local_llm pull gemma3:4b
+py -m local_llm chat --model qwen3:8b --system "You are a concise business analyst."
+```
+
+Inside chat, use `/help`, `/model NAME`, `/system TEXT`, `/clear`, or `/exit`.
+
+## Make an `.exe`
+
+When the CLI feels right, package it without changing the app:
+
+```powershell
+py -m pip install pyinstaller
+py -m PyInstaller --onefile --name local-llm local_llm.py
+```
+
+The executable will be at `dist/local-llm.exe`. Ollama must still be installed and running, since it hosts the model.
+
+## Operating the system
+
+- `ollama ps` shows loaded models and whether the GPU is used.
+- `ollama list` shows installed weights; `ollama rm MODEL` removes one.
+- Keep at least 60–100 GB free on your fast drive for comfortable model rotation.
+- Watch prompt/context size: long documents consume RAM/VRAM and slow every model.
+- Start with temperature `0.2` for factual business tasks, around `0.7` for brainstorming.
+
+## Next build steps
+
+1. Create a small prompt/evaluation set from real, non-sensitive tasks.
+2. Log model, prompt, response time, and a simple pass/fail score.
+3. Add a local document index only when a chat-only workflow is solid.
+4. Add a desktop UI (for example, a small Tkinter or Tauri shell) after the CLI interaction design has settled.
+
