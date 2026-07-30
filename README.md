@@ -22,8 +22,15 @@ Avoid treating model sizes as an intelligence score. For routine business work, 
 
 ## Quick start
 
-1. Install Ollama for Windows from <https://ollama.com/download>.
-2. In PowerShell, download a first model:
+1. Install Ollama in PowerShell:
+
+   ```powershell
+   irm https://ollama.com/install.ps1 | iex
+   ```
+
+   Alternatively, download the Windows installer from <https://ollama.com/download>.
+
+2. Download a first model:
 
    ```powershell
    ollama pull qwen3:8b
