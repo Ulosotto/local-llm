@@ -78,6 +78,17 @@ The **Briefings** tab has on-demand buttons for exact rolling **24-hour** and **
 
 Double-click `launch_news_desk.pyw` to run the app without a visible console. A Windows Desktop shortcut can point to this launcher.
 
+### Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| `Ctrl+R` | Refresh sources |
+| `Ctrl+1` / `Ctrl+2` | Switch to Briefings / Daily News |
+| `Ctrl+D` | Generate a 24-hour briefing |
+| `Ctrl+Shift+D` | Generate a 7-day briefing |
+| `Ctrl+F` | Search Daily News |
+| `F1` | Show the shortcuts guide |
+
 ## Operating the system
 
 - `ollama ps` shows loaded models and whether the GPU is used.

@@ -33,6 +33,11 @@ DEFAULT_SOURCES = [
     {"name": "The Verge AI", "section": "Tech & AI", "type": "rss", "url": "https://news.google.com/rss/search?q=site%3Atheverge.com%2Fai-artificial-intelligence&hl=en-US&gl=US&ceid=US%3Aen"},
 ]
 DEFAULT_SETTINGS = {"ollama_model": "qwen3:8b"}
+COLORS = {
+    "app": "#0b1020", "surface": "#121a2b", "card": "#172238", "card_border": "#273653",
+    "text": "#edf2ff", "muted": "#9ba9c4", "accent": "#72e5be", "accent_dark": "#1d5b52",
+    "input": "#0f1728", "focus": "#91a7ff",
+}
 
 
 @dataclass
@@ -161,15 +166,16 @@ def ask_ollama(prompt: str, model: str) -> str:
 class ScrollableFrame(ttk.Frame):
     def __init__(self, parent: ttk.Notebook) -> None:
         super().__init__(parent)
-        canvas = tk.Canvas(self, highlightthickness=0)
+        canvas = tk.Canvas(self, highlightthickness=0, bg=COLORS["app"])
         bar = ttk.Scrollbar(self, orient=tk.VERTICAL, command=canvas.yview)
-        self.inner = ttk.Frame(canvas, padding=8)
+        self.inner = ttk.Frame(canvas, padding=8, style="Content.TFrame")
         self.inner.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
-        canvas.create_window((0, 0), window=self.inner, anchor="nw")
+        self.window_id = canvas.create_window((0, 0), window=self.inner, anchor="nw")
         canvas.configure(yscrollcommand=bar.set)
         canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         bar.pack(side=tk.RIGHT, fill=tk.Y)
-        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(1, width=event.width))
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(self.window_id, width=event.width))
+        canvas.bind("<MouseWheel>", lambda event: canvas.yview_scroll(-1 * (event.delta // 120), "units"))
 
 
 class NewsDesk(ttk.Frame):
@@ -177,33 +183,63 @@ class NewsDesk(ttk.Frame):
         super().__init__(root, padding=12)
         self.root, self.articles, self.settings = root, [], load_settings()
         self.status = tk.StringVar(value="Loading saved news…")
+        self.search = tk.StringVar()
+        self.setup_styles()
         self._build()
         self.load_history()
         self.refresh()
 
+    def setup_styles(self) -> None:
+        self.root.configure(bg=COLORS["app"])
+        style = ttk.Style(self.root)
+        style.theme_use("clam")
+        style.configure("App.TFrame", background=COLORS["app"])
+        style.configure("Content.TFrame", background=COLORS["app"])
+        style.configure("Header.TFrame", background=COLORS["surface"])
+        style.configure("Brief.TFrame", background=COLORS["surface"])
+        style.configure("TLabel", background=COLORS["app"], foreground=COLORS["text"], font=("Segoe UI", 10))
+        style.configure("Title.TLabel", background=COLORS["surface"], foreground=COLORS["text"], font=("Segoe UI", 20, "bold"))
+        style.configure("Subtitle.TLabel", background=COLORS["surface"], foreground=COLORS["muted"], font=("Segoe UI", 10))
+        style.configure("Section.TLabel", background=COLORS["app"], foreground=COLORS["text"], font=("Segoe UI", 15, "bold"))
+        style.configure("Muted.TLabel", background=COLORS["app"], foreground=COLORS["muted"], font=("Segoe UI", 9))
+        style.configure("TButton", padding=(11, 6), font=("Segoe UI", 9, "bold"), background=COLORS["card"], foreground=COLORS["text"])
+        style.map("TButton", background=[("active", COLORS["card_border"])])
+        style.configure("Accent.TButton", background=COLORS["accent"], foreground="#06251d")
+        style.map("Accent.TButton", background=[("active", "#9af3d1")])
+        style.configure("TEntry", fieldbackground=COLORS["input"], foreground=COLORS["text"], insertcolor=COLORS["text"], padding=8)
+        style.configure("TNotebook", background=COLORS["app"], borderwidth=0)
+        style.configure("TNotebook.Tab", background=COLORS["surface"], foreground=COLORS["muted"], padding=(15, 8), font=("Segoe UI", 10, "bold"))
+        style.map("TNotebook.Tab", background=[("selected", COLORS["card"])], foreground=[("selected", COLORS["accent"])])
+        style.configure("Vertical.TScrollbar", background=COLORS["card"], troughcolor=COLORS["app"], arrowcolor=COLORS["muted"])
+
     def _build(self) -> None:
         self.root.title("Local News Desk")
         self.root.minsize(920, 640)
+        self.configure(style="App.TFrame")
         self.pack(fill=tk.BOTH, expand=True)
-        toolbar = ttk.Frame(self)
-        toolbar.pack(fill=tk.X, pady=(0, 8))
-        ttk.Label(toolbar, text="Local News Desk", font=("Segoe UI", 16, "bold")).pack(side=tk.LEFT)
-        ttk.Button(toolbar, text="Refresh sources", command=self.refresh).pack(side=tk.RIGHT)
-        ttk.Button(toolbar, text="Open settings", command=lambda: webbrowser.open(APP_DIR.as_uri())).pack(side=tk.RIGHT, padx=6)
+        toolbar = ttk.Frame(self, style="Header.TFrame", padding=(16, 12))
+        toolbar.pack(fill=tk.X, pady=(0, 10))
+        heading = ttk.Frame(toolbar, style="Header.TFrame")
+        heading.pack(side=tk.LEFT)
+        ttk.Label(heading, text="Local News Desk", style="Title.TLabel").pack(anchor=tk.W)
+        ttk.Label(heading, text="A focused reader for your professional curiosity", style="Subtitle.TLabel").pack(anchor=tk.W)
+        ttk.Button(toolbar, text="Shortcuts  F1", command=self.show_shortcuts).pack(side=tk.RIGHT)
+        ttk.Button(toolbar, text="Settings", command=lambda: webbrowser.open(APP_DIR.as_uri())).pack(side=tk.RIGHT, padx=6)
+        ttk.Button(toolbar, text="Refresh  Ctrl+R", command=self.refresh, style="Accent.TButton").pack(side=tk.RIGHT)
         self.notebook = ttk.Notebook(self)
         self.notebook.pack(fill=tk.BOTH, expand=True)
         self.daily_tab = ScrollableFrame(self.notebook)
-        self.brief_tab = ttk.Frame(self.notebook, padding=12)
+        self.brief_tab = ttk.Frame(self.notebook, padding=16, style="Brief.TFrame")
         self.notebook.add(self.brief_tab, text="Briefings")
         self.notebook.add(self.daily_tab, text="Tech & AI · Daily News")
         buttons = ttk.Frame(self.brief_tab)
         buttons.pack(fill=tk.X)
-        ttk.Label(buttons, text="On-demand briefings", font=("Segoe UI", 14, "bold")).pack(side=tk.LEFT)
-        ttk.Button(buttons, text="Generate 7d briefing", command=lambda: self.generate_brief(7)).pack(side=tk.RIGHT)
-        ttk.Button(buttons, text="Generate 24h briefing", command=lambda: self.generate_brief(1)).pack(side=tk.RIGHT, padx=6)
+        ttk.Label(buttons, text="Your briefing room", style="Section.TLabel").pack(side=tk.LEFT)
+        ttk.Button(buttons, text="7-day briefing  Ctrl+Shift+D", command=lambda: self.generate_brief(7)).pack(side=tk.RIGHT)
+        ttk.Button(buttons, text="24-hour briefing  Ctrl+D", command=lambda: self.generate_brief(1), style="Accent.TButton").pack(side=tk.RIGHT, padx=6)
         self.brief_status = tk.StringVar(value="Briefs use a rolling, exact 24-hour or 7-day window ending when you press the button.")
         ttk.Label(self.brief_tab, textvariable=self.brief_status).pack(anchor=tk.W, pady=(8, 6))
-        self.brief_text = tk.Text(self.brief_tab, wrap=tk.WORD, state=tk.DISABLED, font=("Segoe UI", 11), padx=10, pady=10)
+        self.brief_text = tk.Text(self.brief_tab, wrap=tk.WORD, state=tk.DISABLED, font=("Segoe UI", 11), padx=16, pady=14, bg=COLORS["input"], fg=COLORS["text"], insertbackground=COLORS["text"], relief=tk.FLAT, highlightthickness=1, highlightbackground=COLORS["card_border"])
         self.brief_text.pack(fill=tk.BOTH, expand=True)
         base_font = tkfont.Font(font=self.brief_text["font"])
         bold_font = base_font.copy()
@@ -215,6 +251,14 @@ class NewsDesk(ttk.Frame):
         self.brief_text.tag_configure("h3", font=("Segoe UI", 12, "bold"), spacing1=10, spacing3=4)
         self.brief_text.tag_configure("list", lmargin1=14, lmargin2=32, spacing1=2, spacing3=2)
         ttk.Label(self, textvariable=self.status).pack(anchor=tk.E, pady=(5, 0))
+        self.search.trace_add("write", lambda *_: self.render_cards())
+        self.root.bind("<Control-r>", lambda _: self.refresh())
+        self.root.bind("<Control-1>", lambda _: self.notebook.select(self.brief_tab))
+        self.root.bind("<Control-2>", lambda _: self.notebook.select(self.daily_tab))
+        self.root.bind("<Control-d>", lambda _: self.generate_brief(1))
+        self.root.bind("<Control-Shift-D>", lambda _: self.generate_brief(7))
+        self.root.bind("<Control-f>", lambda _: self.focus_search())
+        self.root.bind("<F1>", lambda _: self.show_shortcuts())
 
     def load_history(self) -> None:
         data = load_json(HISTORY_FILE, [])
@@ -267,22 +311,45 @@ class NewsDesk(ttk.Frame):
             return utcnow()
 
     def current_articles(self) -> list[Article]:
-        return sorted(self.articles, key=self.article_time, reverse=True)
+        term = self.search.get().strip().lower()
+        articles = self.articles if not term else [article for article in self.articles if term in f"{article.title} {article.description} {article.source}".lower()]
+        return sorted(articles, key=self.article_time, reverse=True)
 
     def render_cards(self) -> None:
         for widget in self.daily_tab.inner.winfo_children():
             widget.destroy()
+        header = ttk.Frame(self.daily_tab.inner, style="Content.TFrame")
+        header.pack(fill=tk.X, padx=8, pady=(6, 10))
+        ttk.Label(header, text="Daily pulse", style="Section.TLabel").pack(anchor=tk.W)
+        ttk.Label(header, text="Scan the newest Tech & AI stories, then open only what earns your attention.", style="Muted.TLabel").pack(anchor=tk.W, pady=(2, 8))
+        search = ttk.Entry(header, textvariable=self.search, width=55)
+        search.pack(side=tk.LEFT)
+        ttk.Button(header, text="Clear", command=lambda: self.search.set("")).pack(side=tk.LEFT, padx=6)
         for article in self.current_articles()[:120]:
-            card = ttk.LabelFrame(self.daily_tab.inner, text=article.source, padding=10)
-            card.pack(fill=tk.X, padx=4, pady=5)
-            ttk.Label(card, text=article.title, font=("Segoe UI", 11, "bold"), wraplength=800, justify=tk.LEFT).pack(anchor=tk.W)
+            card = tk.Frame(self.daily_tab.inner, bg=COLORS["card"], highlightthickness=1, highlightbackground=COLORS["card_border"], padx=16, pady=13)
+            card.pack(fill=tk.X, padx=8, pady=6)
+            source_color = COLORS["accent"] if article.source in {"Reuters AI", "TechCrunch AI"} else COLORS["focus"]
+            tk.Label(card, text=article.source.upper(), bg=COLORS["card"], fg=source_color, font=("Segoe UI", 8, "bold")).pack(anchor=tk.W)
+            tk.Label(card, text=article.title, bg=COLORS["card"], fg=COLORS["text"], font=("Segoe UI", 12, "bold"), wraplength=800, justify=tk.LEFT).pack(anchor=tk.W, pady=(5, 0))
             description = article.description or "No description supplied by this source."
-            ttk.Label(card, text=f"Description: {description}", wraplength=800, justify=tk.LEFT).pack(anchor=tk.W, pady=(5, 7))
-            footer = ttk.Frame(card)
+            tk.Label(card, text=f"Description: {description}", bg=COLORS["card"], fg=COLORS["muted"], font=("Segoe UI", 10), wraplength=800, justify=tk.LEFT).pack(anchor=tk.W, pady=(7, 10))
+            footer = tk.Frame(card, bg=COLORS["card"])
             footer.pack(fill=tk.X)
             signal = f" · {article.score} points · {article.comments} comments" if article.source == "Hacker News" else ""
-            ttk.Label(footer, text=f"{article.source} · {display_time(article.discovered_at)}{signal}").pack(side=tk.LEFT)
+            tk.Label(footer, text=f"{article.source} · {display_time(article.discovered_at)}{signal}", bg=COLORS["card"], fg=COLORS["muted"], font=("Segoe UI", 9)).pack(side=tk.LEFT)
             ttk.Button(footer, text="Open article", command=lambda url=article.url: webbrowser.open(url)).pack(side=tk.RIGHT)
+
+    def focus_search(self) -> str:
+        self.notebook.select(self.daily_tab)
+        for widget in self.daily_tab.inner.winfo_children():
+            for child in widget.winfo_children():
+                if isinstance(child, ttk.Entry):
+                    child.focus_set()
+                    return "break"
+        return "break"
+
+    def show_shortcuts(self) -> None:
+        messagebox.showinfo("Keyboard shortcuts", "Ctrl+R   Refresh sources\nCtrl+1   Briefings tab\nCtrl+2   Daily News tab\nCtrl+D   Generate 24-hour briefing\nCtrl+Shift+D   Generate 7-day briefing\nCtrl+F   Search daily news\nF1   Show this help")
 
     def generate_brief(self, days: int) -> None:
         cutoff = utcnow() - timedelta(days=days)
