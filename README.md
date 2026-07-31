@@ -64,6 +64,18 @@ py -m PyInstaller --onefile --name local-llm local_llm.py
 
 The executable will be at `dist/local-llm.exe`. Ollama must still be installed and running, since it hosts the model.
 
+## Local News Desk
+
+`news_desk.py` is a personal Windows news app: it combines Hacker News with an AI-news feed, stores its latest refresh locally, supports filtering, and opens articles in your normal browser.
+
+```powershell
+py news_desk.py
+```
+
+The default AI feed follows Reuters AI coverage through a Google News RSS query. To add or replace feeds, open the folder shown by the **Open sources folder** button and edit `sources.json`; each source needs a `name`, `type` (`rss`), and RSS `url`.
+
+The next natural feature is optional local-model summaries: select several articles, then ask Ollama to write a short briefing based only on their supplied titles and descriptions.
+
 ## Operating the system
 
 - `ollama ps` shows loaded models and whether the GPU is used.
