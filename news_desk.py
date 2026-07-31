@@ -461,7 +461,7 @@ class NewsDesk(ttk.Frame):
                 self.brief_text.insert(tk.END, "\n")
                 self.brief_text.tag_add("h2" if bold_heading else "h3", start, tk.END)
                 continue
-            bullet = re.match(r"^(\s*)(?:[-*+] |(\d+)\. )(.+)$", line)
+            bullet = re.match(r"^(\s*)(?:[-*+•] |(\d+)\. )(.+)$", line)
             if bullet:
                 marker = f"{bullet.group(2)}. " if bullet.group(2) else "• "
                 start = self.brief_text.index(tk.END)
