@@ -21,6 +21,7 @@ from tkinter import messagebox, ttk
 
 
 APP_DIR = Path.home() / ".local-news-desk"
+APP_ICON = Path(__file__).resolve().parent / "assets" / "news-desk-quill.ico"
 HISTORY_FILE = APP_DIR / "article_history.json"
 SOURCES_FILE = APP_DIR / "sources.json"
 SETTINGS_FILE = APP_DIR / "settings.json"
@@ -235,6 +236,8 @@ class NewsDesk(ttk.Frame):
 
     def _build(self) -> None:
         self.root.title("Local News Desk")
+        if APP_ICON.exists():
+            self.root.iconbitmap(default=str(APP_ICON))
         self.root.minsize(920, 640)
         self.configure(style="App.TFrame")
         self.pack(fill=tk.BOTH, expand=True)
