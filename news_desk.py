@@ -13,6 +13,7 @@ import webbrowser
 import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 from html import unescape
 from pathlib import Path
 from tkinter import font as tkfont
@@ -35,7 +36,7 @@ DEFAULT_SOURCES = [
 DEFAULT_SETTINGS = {"ollama_model": "qwen3:8b"}
 COLORS = {
     "app": "#0b1020", "surface": "#121a2b", "card": "#172238", "card_border": "#273653",
-    "text": "#edf2ff", "muted": "#9ba9c4", "accent": "#72e5be", "accent_dark": "#1d5b52",
+    "text": "#edf2ff", "muted": "#9ba9c4", "accent": "#91a7ff", "accent_dark": "#344a91",
     "input": "#0f1728", "focus": "#91a7ff",
 }
 
@@ -49,6 +50,8 @@ class Article:
     url: str
     published: str = ""
     discovered_at: str = ""
+    author: str = ""
+    daily_note: str = ""
     score: int = 0
     comments: int = 0
 
@@ -60,9 +63,16 @@ def utcnow() -> datetime:
 def display_time(value: str) -> str:
     try:
         local = datetime.fromisoformat(value).astimezone()
-        return f"{local.day}.{local.month}. {local:%H:%M}"
+        return f"{local:%H:%M} {local.day}.{local.month}."
     except ValueError:
         return value or "Just now"
+
+
+def normalise_published(value: str) -> str:
+    try:
+        return parsedate_to_datetime(value).astimezone(timezone.utc).isoformat()
+    except (TypeError, ValueError):
+        return value
 
 
 def fetch_json(url: str) -> object:
@@ -130,8 +140,9 @@ def fetch_hacker_news(limit: int = 30) -> list[Article]:
             source="Hacker News", section="Tech & AI", title=item["title"],
             description=f"{item.get('score', 0)} points · {item.get('descendants', 0)} comments",
             url=item.get("url") or f"https://news.ycombinator.com/item?id={item_id}",
-            published=f"{story_time.day}.{story_time.month}. {story_time:%H:%M}",
+            published=story_time.astimezone(timezone.utc).isoformat(),
             score=item.get("score", 0), comments=item.get("descendants", 0),
+            author=item.get("by", ""),
         ))
     return articles
 
@@ -141,11 +152,14 @@ def fetch_rss(source: dict, limit: int = 30) -> list[Article]:
     articles: list[Article] = []
     for item in root.findall(".//item")[:limit]:
         title, link = clean_html(item.findtext("title", "")), item.findtext("link", "").strip()
+        author = clean_html(item.findtext("author", ""))
+        if not author:
+            author = clean_html(item.findtext("{http://purl.org/dc/elements/1.1/}creator", ""))
         if title and link:
             articles.append(Article(
                 source=source["name"], section=source.get("section", "Tech & AI"), title=title,
                 description=clean_html(item.findtext("description", "")), url=link,
-                published=item.findtext("pubDate", ""),
+                published=normalise_published(item.findtext("pubDate", "")), author=author,
             ))
     return articles
 
@@ -167,6 +181,7 @@ class ScrollableFrame(ttk.Frame):
     def __init__(self, parent: ttk.Notebook) -> None:
         super().__init__(parent)
         canvas = tk.Canvas(self, highlightthickness=0, bg=COLORS["app"])
+        self.canvas = canvas
         bar = ttk.Scrollbar(self, orient=tk.VERTICAL, command=canvas.yview)
         self.inner = ttk.Frame(canvas, padding=8, style="Content.TFrame")
         self.inner.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
@@ -175,7 +190,13 @@ class ScrollableFrame(ttk.Frame):
         canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         bar.pack(side=tk.RIGHT, fill=tk.Y)
         canvas.bind("<Configure>", lambda event: canvas.itemconfigure(self.window_id, width=event.width))
-        canvas.bind("<MouseWheel>", lambda event: canvas.yview_scroll(-1 * (event.delta // 120), "units"))
+        self.bind_all("<MouseWheel>", self._on_mousewheel, add="+")
+
+    def _on_mousewheel(self, event: tk.Event) -> str:
+        if str(self.master.select()) == str(self):
+            self.canvas.yview_scroll(-1 * (event.delta // 120), "units")
+            return "break"
+        return ""
 
 
 class NewsDesk(ttk.Frame):
@@ -208,8 +229,8 @@ class NewsDesk(ttk.Frame):
         style.map("Accent.TButton", background=[("active", "#9af3d1")])
         style.configure("TEntry", fieldbackground=COLORS["input"], foreground=COLORS["text"], insertcolor=COLORS["text"], padding=8)
         style.configure("TNotebook", background=COLORS["app"], borderwidth=0)
-        style.configure("TNotebook.Tab", background=COLORS["surface"], foreground=COLORS["muted"], padding=(15, 8), font=("Segoe UI", 10, "bold"))
-        style.map("TNotebook.Tab", background=[("selected", COLORS["card"])], foreground=[("selected", COLORS["accent"])])
+        style.configure("TNotebook.Tab", background=COLORS["surface"], foreground=COLORS["muted"], padding=(15, 8), font=("Segoe UI", 10))
+        style.map("TNotebook.Tab", background=[("selected", COLORS["card"])], foreground=[("selected", COLORS["accent"])], font=[("selected", ("Segoe UI", 10, "bold")), ("!selected", ("Segoe UI", 10))])
         style.configure("Vertical.TScrollbar", background=COLORS["card"], troughcolor=COLORS["app"], arrowcolor=COLORS["muted"])
 
     def _build(self) -> None:
@@ -232,9 +253,9 @@ class NewsDesk(ttk.Frame):
         self.brief_tab = ttk.Frame(self.notebook, padding=16, style="Brief.TFrame")
         self.notebook.add(self.brief_tab, text="Briefings")
         self.notebook.add(self.daily_tab, text="Tech & AI · Daily News")
-        buttons = ttk.Frame(self.brief_tab)
+        buttons = ttk.Frame(self.brief_tab, style="Brief.TFrame")
         buttons.pack(fill=tk.X)
-        ttk.Label(buttons, text="Your briefing room", style="Section.TLabel").pack(side=tk.LEFT)
+        ttk.Label(buttons, text="Your briefing room", background=COLORS["surface"], foreground=COLORS["text"], font=("Segoe UI", 15, "bold")).pack(side=tk.LEFT)
         ttk.Button(buttons, text="7-day briefing  Ctrl+Shift+D", command=lambda: self.generate_brief(7)).pack(side=tk.RIGHT)
         ttk.Button(buttons, text="24-hour briefing  Ctrl+D", command=lambda: self.generate_brief(1), style="Accent.TButton").pack(side=tk.RIGHT, padx=6)
         self.brief_status = tk.StringVar(value="Briefs use a rolling, exact 24-hour or 7-day window ending when you press the button.")
@@ -250,6 +271,7 @@ class NewsDesk(ttk.Frame):
         self.brief_text.tag_configure("h2", font=("Segoe UI", 15, "bold"), spacing1=12, spacing3=6)
         self.brief_text.tag_configure("h3", font=("Segoe UI", 12, "bold"), spacing1=10, spacing3=4)
         self.brief_text.tag_configure("list", lmargin1=14, lmargin2=32, spacing1=2, spacing3=2)
+        self.brief_text.tag_configure("link", foreground=COLORS["accent"], underline=True)
         ttk.Label(self, textvariable=self.status).pack(anchor=tk.E, pady=(5, 0))
         self.search.trace_add("write", lambda *_: self.render_cards())
         self.root.bind("<Control-r>", lambda _: self.refresh())
@@ -292,17 +314,20 @@ class NewsDesk(ttk.Frame):
             if article.url in known:
                 old = known[article.url]
                 old.title, old.description, old.published = article.title, article.description, article.published
-                old.score, old.comments = article.score, article.comments
+                old.score, old.comments, old.author = article.score, article.comments, article.author
             else:
                 article.discovered_at = now
                 self.articles.append(article)
         cutoff = utcnow() - timedelta(days=31)
         self.articles = [a for a in self.articles if self.article_time(a) >= cutoff]
-        HISTORY_FILE.write_text(json.dumps([asdict(a) for a in self.articles], indent=2), encoding="utf-8")
+        self.save_history()
         self.status.set(f"Updated {len(collected)} articles · tracking {len(self.articles)} from the last 31 days")
         self.render_cards()
         if errors:
             messagebox.showwarning("Some sources could not refresh", "\n".join(errors))
+
+    def save_history(self) -> None:
+        HISTORY_FILE.write_text(json.dumps([asdict(a) for a in self.articles], indent=2), encoding="utf-8")
 
     def article_time(self, article: Article) -> datetime:
         try:
@@ -325,19 +350,51 @@ class NewsDesk(ttk.Frame):
         search = ttk.Entry(header, textvariable=self.search, width=55)
         search.pack(side=tk.LEFT)
         ttk.Button(header, text="Clear", command=lambda: self.search.set("")).pack(side=tk.LEFT, padx=6)
+        ttk.Button(header, text="Write 3-sentence notes", command=self.enrich_descriptions, style="Accent.TButton").pack(side=tk.RIGHT)
         for article in self.current_articles()[:120]:
             card = tk.Frame(self.daily_tab.inner, bg=COLORS["card"], highlightthickness=1, highlightbackground=COLORS["card_border"], padx=16, pady=13)
             card.pack(fill=tk.X, padx=8, pady=6)
             source_color = COLORS["accent"] if article.source in {"Reuters AI", "TechCrunch AI"} else COLORS["focus"]
             tk.Label(card, text=article.source.upper(), bg=COLORS["card"], fg=source_color, font=("Segoe UI", 8, "bold")).pack(anchor=tk.W)
-            tk.Label(card, text=article.title, bg=COLORS["card"], fg=COLORS["text"], font=("Segoe UI", 12, "bold"), wraplength=800, justify=tk.LEFT).pack(anchor=tk.W, pady=(5, 0))
-            description = article.description or "No description supplied by this source."
+            title = tk.Label(card, text=article.title, bg=COLORS["card"], fg=COLORS["accent"], font=("Segoe UI", 12, "bold", "underline"), cursor="hand2", wraplength=800, justify=tk.LEFT)
+            title.pack(anchor=tk.W, pady=(5, 0))
+            title.bind("<Button-1>", lambda _, url=article.url: webbrowser.open(url))
+            description = article.daily_note or article.description or "No description supplied by this source."
             tk.Label(card, text=f"Description: {description}", bg=COLORS["card"], fg=COLORS["muted"], font=("Segoe UI", 10), wraplength=800, justify=tk.LEFT).pack(anchor=tk.W, pady=(7, 10))
             footer = tk.Frame(card, bg=COLORS["card"])
             footer.pack(fill=tk.X)
             signal = f" · {article.score} points · {article.comments} comments" if article.source == "Hacker News" else ""
-            tk.Label(footer, text=f"{article.source} · {display_time(article.discovered_at)}{signal}", bg=COLORS["card"], fg=COLORS["muted"], font=("Segoe UI", 9)).pack(side=tk.LEFT)
-            ttk.Button(footer, text="Open article", command=lambda url=article.url: webbrowser.open(url)).pack(side=tk.RIGHT)
+            author = f" · {article.author}" if article.author else ""
+            tk.Label(footer, text=f"{article.source}{author} · {display_time(article.published or article.discovered_at)}{signal}", bg=COLORS["card"], fg=COLORS["muted"], font=("Segoe UI", 9)).pack(side=tk.LEFT)
+
+    def enrich_descriptions(self) -> None:
+        candidates = [article for article in self.current_articles() if not article.daily_note][:25]
+        if not candidates:
+            messagebox.showinfo("Daily notes", "The displayed articles already have generated three-sentence notes.")
+            return
+        self.status.set(f"Writing three-sentence notes for {len(candidates)} articles…")
+        threading.Thread(target=self._run_description_enrichment, args=(candidates,), daemon=True).start()
+
+    def _run_description_enrichment(self, articles: list[Article]) -> None:
+        records = json.dumps([{"url": article.url, "title": article.title, "source_description": article.description} for article in articles])
+        prompt = "For each supplied article record, write an exactly three-sentence plain-text note for a personal news reader. Sentence 1 must accurately summarize only the supplied title and source description. Sentence 2 may state a cautious practical implication, but must not invent facts. Sentence 3 should say what a reader should look for in the linked article. Return only valid JSON: an array of objects with exactly 'url' and 'note' keys.\n\nRECORDS\n" + records
+        try:
+            response = ask_ollama(prompt, self.settings.get("ollama_model", "qwen3:8b"))
+            match = re.search(r"\[.*\]", response, re.DOTALL)
+            notes = json.loads(match.group(0)) if match else []
+            by_url = {item.get("url"): item.get("note", "") for item in notes if isinstance(item, dict)}
+            for article in articles:
+                note = by_url.get(article.url, "").strip()
+                if note:
+                    article.daily_note = note
+            self.root.after(0, self._finish_description_enrichment)
+        except (RuntimeError, json.JSONDecodeError) as exc:
+            self.root.after(0, lambda: messagebox.showerror("Could not write notes", str(exc)))
+
+    def _finish_description_enrichment(self) -> None:
+        self.save_history()
+        self.render_cards()
+        self.status.set("Three-sentence notes added to the latest articles")
 
     def focus_search(self) -> str:
         self.notebook.select(self.daily_tab)
@@ -365,7 +422,7 @@ class NewsDesk(ttk.Frame):
     def _run_brief(self, days: int, articles: list[Article]) -> None:
         window = "24 hours" if days == 1 else "7 days"
         records = "\n".join(f"- [{a.source}] {a.title}\n  Description: {a.description}\n  URL: {a.url}" for a in articles[:100])
-        prompt = f"Create a useful Tech & AI briefing for the exact rolling previous {window}. Use only these {len(articles)} collected articles. Start with 3–6 important developments, each with why it matters and its source. Then give: 'What is trending' (themes supported by multiple records), 'Numbers' (only counts you can calculate from the supplied data), and 'Worth reading' (3 links). If evidence is thin, say so.\n\nARTICLE RECORDS\n{records}"
+        prompt = f"Create a useful Tech & AI briefing for the exact rolling previous {window}. Use only these {len(articles)} collected records. Do not write a generic introduction, explain what a briefing is, list recurring sources, or use horizontal rules. Begin with a specific Markdown H1 title based on the most important development. Follow it with a 1–2 sentence recap containing only changes distinctive to this window. Use Markdown H2 sections for the themes that actually matter; each section should have concise, non-repetitive bullets with why it matters. Include a 'What is trending' section only when multiple records support a real trend, and a 'Numbers' section only with counts calculable from the records. Finish with '## Worth reading' and three Markdown links in this exact form: `[article title](URL)`, using provided URLs. If evidence is thin, say so plainly.\n\nARTICLE RECORDS\n{records}"
         try:
             result = ask_ollama(prompt, self.settings.get("ollama_model", "qwen3:8b"))
             self.root.after(0, lambda: self._show_brief(result, f"{window.title()} briefing · {len(articles)} articles"))
@@ -375,6 +432,7 @@ class NewsDesk(ttk.Frame):
     def _show_brief(self, text: str, status: str) -> None:
         self.brief_text.configure(state=tk.NORMAL)
         self.brief_text.delete("1.0", tk.END)
+        self.link_targets = {}
         self.insert_markdown(text)
         self.brief_text.configure(state=tk.DISABLED)
         self.brief_status.set(status)
@@ -382,6 +440,8 @@ class NewsDesk(ttk.Frame):
     def insert_markdown(self, markdown: str) -> None:
         """Render the small, predictable Markdown subset used by briefing prompts."""
         for line in markdown.splitlines():
+            if re.match(r"^\s*[-*_]{3,}\s*$", line):
+                continue
             heading = re.match(r"^(#{1,3})\s+(.+)$", line)
             if heading:
                 self.insert_inline(heading.group(2).strip())
@@ -402,9 +462,19 @@ class NewsDesk(ttk.Frame):
             self.brief_text.insert(tk.END, "\n")
 
     def insert_inline(self, text: str) -> None:
-        parts = re.split(r"(\*\*.+?\*\*|`.+?`)", text)
+        parts = re.split(r"(\[.+?\]\(.+?\)|\*\*.+?\*\*|`.+?`)", text)
         for part in parts:
-            if part.startswith("**") and part.endswith("**"):
+            link = re.fullmatch(r"\[(.+?)\]\((.+?)\)", part)
+            if link:
+                tag = f"link_{len(getattr(self, 'link_targets', {}))}"
+                if not hasattr(self, "link_targets"):
+                    self.link_targets = {}
+                self.link_targets[tag] = link.group(2)
+                self.brief_text.insert(tk.END, link.group(1), ("link", tag))
+                self.brief_text.tag_bind(tag, "<Button-1>", lambda _, url=link.group(2): webbrowser.open(url))
+                self.brief_text.tag_bind(tag, "<Enter>", lambda _: self.brief_text.configure(cursor="hand2"))
+                self.brief_text.tag_bind(tag, "<Leave>", lambda _: self.brief_text.configure(cursor=""))
+            elif part.startswith("**") and part.endswith("**"):
                 self.brief_text.insert(tk.END, part[2:-2], "bold")
             elif part.startswith("`") and part.endswith("`"):
                 self.brief_text.insert(tk.END, part[1:-1], "code")

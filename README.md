@@ -74,6 +74,8 @@ py news_desk.py
 
 The default Tech & AI section includes Reuters AI, TechCrunch AI, Ars Technica, The Verge AI, and Hacker News. To add or replace feeds, open the folder shown by the **Open settings** button and edit `sources.json`; each RSS source needs a `name`, `section`, `type` (`rss`), and RSS `url`.
 
+In **Daily News**, article titles open their original source. RSS-provided author names appear when available. The **Write 3-sentence notes** button uses the configured local model to expand the latest 25 source snippets into cached, three-sentence reading notes.
+
 The **Briefings** tab has on-demand buttons for exact rolling **24-hour** and **7-day** windows. It renders the model's headings, lists, bold text, and inline code as readable rich text. The app asks your configured local Ollama model (default: `qwen3:8b`) to summarize only the collected source records. The app calculates the time window and retains source links; the model is instructed not to invent facts. Change the model in `settings.json`.
 
 Double-click `launch_news_desk.pyw` to run the app without a visible console. A Windows Desktop shortcut can point to this launcher.
