@@ -66,15 +66,17 @@ The executable will be at `dist/local-llm.exe`. Ollama must still be installed a
 
 ## Local News Desk
 
-`news_desk.py` is a personal Windows news app: it combines Hacker News with an AI-news feed, stores its latest refresh locally, supports filtering, and opens articles in your normal browser.
+`news_desk.py` is a personal Windows news app: it combines Hacker News with AI-news feeds, retains a rolling 31-day local history, and opens articles in your normal browser.
 
 ```powershell
 py news_desk.py
 ```
 
-The default AI feed follows Reuters AI coverage through a Google News RSS query. To add or replace feeds, open the folder shown by the **Open sources folder** button and edit `sources.json`; each source needs a `name`, `type` (`rss`), and RSS `url`.
+The default Tech & AI section includes Reuters AI, TechCrunch AI, Ars Technica, The Verge AI, and Hacker News. To add or replace feeds, open the folder shown by the **Open settings** button and edit `sources.json`; each RSS source needs a `name`, `section`, `type` (`rss`), and RSS `url`.
 
-The next natural feature is optional local-model summaries: select several articles, then ask Ollama to write a short briefing based only on their supplied titles and descriptions.
+The **Briefings** tab has on-demand buttons for exact rolling **24-hour** and **7-day** windows. It asks your configured local Ollama model (default: `qwen3:8b`) to summarize only the collected source records. The app calculates the time window and retains source links; the model is instructed not to invent facts. Change the model in `settings.json`.
+
+Double-click `launch_news_desk.pyw` to run the app without a visible console. A Windows Desktop shortcut can point to this launcher.
 
 ## Operating the system
 
