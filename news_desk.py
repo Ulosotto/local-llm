@@ -15,6 +15,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
 from html import unescape
 from pathlib import Path
+from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
 
@@ -204,6 +205,15 @@ class NewsDesk(ttk.Frame):
         ttk.Label(self.brief_tab, textvariable=self.brief_status).pack(anchor=tk.W, pady=(8, 6))
         self.brief_text = tk.Text(self.brief_tab, wrap=tk.WORD, state=tk.DISABLED, font=("Segoe UI", 11), padx=10, pady=10)
         self.brief_text.pack(fill=tk.BOTH, expand=True)
+        base_font = tkfont.Font(font=self.brief_text["font"])
+        bold_font = base_font.copy()
+        bold_font.configure(weight="bold")
+        self.brief_text.tag_configure("bold", font=bold_font)
+        self.brief_text.tag_configure("code", font=("Cascadia Mono", 10))
+        self.brief_text.tag_configure("h1", font=("Segoe UI", 18, "bold"), spacing1=14, spacing3=8)
+        self.brief_text.tag_configure("h2", font=("Segoe UI", 15, "bold"), spacing1=12, spacing3=6)
+        self.brief_text.tag_configure("h3", font=("Segoe UI", 12, "bold"), spacing1=10, spacing3=4)
+        self.brief_text.tag_configure("list", lmargin1=14, lmargin2=32, spacing1=2, spacing3=2)
         ttk.Label(self, textvariable=self.status).pack(anchor=tk.E, pady=(5, 0))
 
     def load_history(self) -> None:
@@ -298,9 +308,41 @@ class NewsDesk(ttk.Frame):
     def _show_brief(self, text: str, status: str) -> None:
         self.brief_text.configure(state=tk.NORMAL)
         self.brief_text.delete("1.0", tk.END)
-        self.brief_text.insert(tk.END, text)
+        self.insert_markdown(text)
         self.brief_text.configure(state=tk.DISABLED)
         self.brief_status.set(status)
+
+    def insert_markdown(self, markdown: str) -> None:
+        """Render the small, predictable Markdown subset used by briefing prompts."""
+        for line in markdown.splitlines():
+            heading = re.match(r"^(#{1,3})\s+(.+)$", line)
+            if heading:
+                self.insert_inline(heading.group(2).strip())
+                self.brief_text.tag_add(f"h{len(heading.group(1))}", "end-1l", "end-1c")
+                self.brief_text.insert(tk.END, "\n")
+                continue
+            bullet = re.match(r"^(\s*)(?:[-*+] |(\d+)\. )(.+)$", line)
+            if bullet:
+                marker = f"{bullet.group(2)}. " if bullet.group(2) else "• "
+                self.brief_text.insert(tk.END, marker, "list")
+                self.insert_inline(bullet.group(3))
+                self.brief_text.insert(tk.END, "\n", "list")
+                continue
+            if not line.strip():
+                self.brief_text.insert(tk.END, "\n")
+                continue
+            self.insert_inline(line)
+            self.brief_text.insert(tk.END, "\n")
+
+    def insert_inline(self, text: str) -> None:
+        parts = re.split(r"(\*\*.+?\*\*|`.+?`)", text)
+        for part in parts:
+            if part.startswith("**") and part.endswith("**"):
+                self.brief_text.insert(tk.END, part[2:-2], "bold")
+            elif part.startswith("`") and part.endswith("`"):
+                self.brief_text.insert(tk.END, part[1:-1], "code")
+            else:
+                self.brief_text.insert(tk.END, part)
 
     def _brief_error(self, message: str) -> None:
         self.brief_status.set("Briefing was not generated.")
