@@ -228,9 +228,9 @@ class NewsDesk(ttk.Frame):
         style.configure("Accent.TButton", background=COLORS["accent"], foreground="#06251d")
         style.map("Accent.TButton", background=[("active", "#9af3d1")])
         style.configure("TEntry", fieldbackground=COLORS["input"], foreground=COLORS["text"], insertcolor=COLORS["text"], padding=8)
-        style.configure("TNotebook", background=COLORS["app"], borderwidth=0)
+        style.configure("TNotebook", background=COLORS["app"], borderwidth=0, tabmargins=(0, 0, 0, 0))
         style.configure("TNotebook.Tab", background=COLORS["surface"], foreground=COLORS["muted"], padding=(15, 8), font=("Segoe UI", 10))
-        style.map("TNotebook.Tab", background=[("selected", COLORS["card"])], foreground=[("selected", COLORS["accent"])], font=[("selected", ("Segoe UI", 10, "bold")), ("!selected", ("Segoe UI", 10))])
+        style.map("TNotebook.Tab", background=[("selected", COLORS["card"])], foreground=[("selected", COLORS["accent"])], font=[("selected", ("Segoe UI", 10, "bold")), ("!selected", ("Segoe UI", 10))], padding=[("selected", (15, 8)), ("!selected", (15, 8))])
         style.configure("Vertical.TScrollbar", background=COLORS["card"], troughcolor=COLORS["app"], arrowcolor=COLORS["muted"])
 
     def _build(self) -> None:
@@ -267,10 +267,12 @@ class NewsDesk(ttk.Frame):
         bold_font.configure(weight="bold")
         self.brief_text.tag_configure("bold", font=bold_font)
         self.brief_text.tag_configure("code", font=("Cascadia Mono", 10))
-        self.brief_text.tag_configure("h1", font=("Segoe UI", 18, "bold"), spacing1=14, spacing3=8)
-        self.brief_text.tag_configure("h2", font=("Segoe UI", 15, "bold"), spacing1=12, spacing3=6)
-        self.brief_text.tag_configure("h3", font=("Segoe UI", 12, "bold"), spacing1=10, spacing3=4)
-        self.brief_text.tag_configure("list", lmargin1=14, lmargin2=32, spacing1=2, spacing3=2)
+        self.brief_text.tag_configure("h1", font=("Segoe UI", 22, "bold"), spacing1=20, spacing3=10)
+        self.brief_text.tag_configure("h2", font=("Segoe UI", 17, "bold"), spacing1=16, spacing3=7)
+        self.brief_text.tag_configure("h3", font=("Segoe UI", 14, "bold"), spacing1=12, spacing3=5)
+        self.brief_text.tag_configure("list0", lmargin1=18, lmargin2=40, spacing1=2, spacing3=2)
+        self.brief_text.tag_configure("list1", lmargin1=40, lmargin2=62, spacing1=2, spacing3=2)
+        self.brief_text.tag_configure("list2", lmargin1=62, lmargin2=84, spacing1=2, spacing3=2)
         self.brief_text.tag_configure("link", foreground=COLORS["accent"], underline=True)
         ttk.Label(self, textvariable=self.status).pack(anchor=tk.E, pady=(5, 0))
         self.search.trace_add("write", lambda *_: self.render_cards())
@@ -422,7 +424,7 @@ class NewsDesk(ttk.Frame):
     def _run_brief(self, days: int, articles: list[Article]) -> None:
         window = "24 hours" if days == 1 else "7 days"
         records = "\n".join(f"- [{a.source}] {a.title}\n  Description: {a.description}\n  URL: {a.url}" for a in articles[:100])
-        prompt = f"Create a useful Tech & AI briefing for the exact rolling previous {window}. Use only these {len(articles)} collected records. Do not write a generic introduction, explain what a briefing is, list recurring sources, or use horizontal rules. Begin with a specific Markdown H1 title based on the most important development. Follow it with a 1–2 sentence recap containing only changes distinctive to this window. Use Markdown H2 sections for the themes that actually matter; each section should have concise, non-repetitive bullets with why it matters. Include a 'What is trending' section only when multiple records support a real trend, and a 'Numbers' section only with counts calculable from the records. Finish with '## Worth reading' and three Markdown links in this exact form: `[article title](URL)`, using provided URLs. If evidence is thin, say so plainly.\n\nARTICLE RECORDS\n{records}"
+        prompt = f"Create a useful Tech & AI briefing for the exact rolling previous {window}. Use only these {len(articles)} collected records. Do not write a generic introduction, explain what a briefing is, list recurring sources, or use horizontal rules. Begin with a specific Markdown H1 title based on the most important development. Follow it with a 1–2 sentence recap containing only changes distinctive to this window. Every section title must use an explicit Markdown H2 (`##`) marker; never use bare or bold-only headings. Use Markdown H3 (`###`) only for subtopics. Under headings, use concise, non-repetitive bullets with why it matters. Include a 'What is trending' section only when multiple records support a real trend, and a 'Numbers' section only with counts calculable from the records. Finish with '## Worth reading' and three Markdown links in this exact form: `[article title](URL)`, using provided URLs. If evidence is thin, say so plainly.\n\nARTICLE RECORDS\n{records}"
         try:
             result = ask_ollama(prompt, self.settings.get("ollama_model", "qwen3:8b"))
             self.root.after(0, lambda: self._show_brief(result, f"{window.title()} briefing · {len(articles)} articles"))
@@ -448,12 +450,23 @@ class NewsDesk(ttk.Frame):
                 self.brief_text.tag_add(f"h{len(heading.group(1))}", "end-1l", "end-1c")
                 self.brief_text.insert(tk.END, "\n")
                 continue
+            bold_heading = re.fullmatch(r"\s*\*\*(.+?)\*\*\s*", line)
+            numbered_heading = re.fullmatch(r"\s*\d+\.\s+\*\*(.+?)\*\*\s*", line)
+            if bold_heading or numbered_heading:
+                start = self.brief_text.index(tk.END)
+                self.insert_inline((numbered_heading or bold_heading).group(1))
+                self.brief_text.insert(tk.END, "\n")
+                self.brief_text.tag_add("h2" if bold_heading else "h3", start, tk.END)
+                continue
             bullet = re.match(r"^(\s*)(?:[-*+] |(\d+)\. )(.+)$", line)
             if bullet:
                 marker = f"{bullet.group(2)}. " if bullet.group(2) else "• "
-                self.brief_text.insert(tk.END, marker, "list")
+                start = self.brief_text.index(tk.END)
+                self.brief_text.insert(tk.END, marker)
                 self.insert_inline(bullet.group(3))
-                self.brief_text.insert(tk.END, "\n", "list")
+                self.brief_text.insert(tk.END, "\n")
+                level = min(len(bullet.group(1).expandtabs(2)) // 2, 2)
+                self.brief_text.tag_add(f"list{level}", start, tk.END)
                 continue
             if not line.strip():
                 self.brief_text.insert(tk.END, "\n")
