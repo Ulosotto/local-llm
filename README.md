@@ -74,9 +74,13 @@ py news_desk.py
 
 The default Tech & AI section includes Reuters AI, TechCrunch AI, Ars Technica, The Verge AI, and Hacker News. To add or replace feeds, open the folder shown by the **Open settings** button and edit `sources.json`; each RSS source needs a `name`, `section`, `type` (`rss`), and RSS `url`.
 
-In **Daily News**, article titles open their original source. RSS-provided author names appear when available. The **Write 3-sentence notes** button uses the configured local model to expand the latest 25 source snippets into cached, three-sentence reading notes.
+Each source also has a persistent local cache in `source_cache.json`. A successful refresh updates that source's cache; if a source is temporarily offline, the app uses its last cached result and makes that clear in the refresh warning.
 
-The **Briefings** tab has on-demand buttons for exact rolling **24-hour** and **7-day** windows. It renders the model's headings, lists, bold text, and inline code as readable rich text. The app asks your configured local Ollama model (default: `qwen3:8b`) to summarize only the collected source records. The app calculates the time window and retains source links; the model is instructed not to invent facts. Change the model in `settings.json`.
+In **Daily News**, article titles open their original source. RSS-provided author names appear when available. The **Write notes** button uses the configured local model to expand the latest 25 source snippets into cached, three-sentence reading notes.
+
+The **Briefings** tab has on-demand buttons for exact rolling **24-hour** and **7-day** windows. Qwen selects and summarizes developments through a constrained JSON schema; Python then renders the headings, flat bullet lists, and trusted source links as readable rich text. This prevents model-generated introductions, numbered layouts, broken Markdown, and invented URLs. Change the model in `settings.json`.
+
+The **Ask the News Desk** tab searches the local article archive within a selectable 24-hour, 7-day, or 31-day window. Qwen receives only the most relevant source records plus matching saved briefings, and every answer ends with trusted links selected from the archive. Asking for the “latest” news refreshes sources first. Use `/refresh`, `/brief 24h`, or `/brief 7d` for explicit actions.
 
 Double-click `launch_news_desk.pyw` to run the app without a visible console. A Windows Desktop shortcut can point to this launcher.
 
@@ -85,7 +89,7 @@ Double-click `launch_news_desk.pyw` to run the app without a visible console. A 
 | Shortcut | Action |
 |---|---|
 | `Ctrl+R` | Refresh sources |
-| `Ctrl+1` / `Ctrl+2` | Switch to Briefings / Daily News |
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` | Switch to Briefings / Daily News / Ask the News Desk |
 | `Ctrl+D` | Generate a 24-hour briefing |
 | `Ctrl+Shift+D` | Generate a 7-day briefing |
 | `Ctrl+F` | Search Daily News |
