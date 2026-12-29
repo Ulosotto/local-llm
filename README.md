@@ -8,8 +8,10 @@ I built it to explore a practical question. How quickly can I check whether an A
 
 **Try tracing one answer**
 
-1. In **Tech & AI · Daily News**, pick a name from a headline.
-2. Open **Ask the News Desk**, set **Search window** to **7 days**, and select **Ask** after entering your question. For example, if you see Python in the feed, ask “What changed for Python?”
+> **First time using Ask the News Desk?** Chat searches only the stories the app has collected. Choosing **7 days** or **31 days** won’t download past coverage. The archive builds up across sessions, so it’s normal to see no matches for earlier periods.
+
+1. Wait for the first refresh to finish. In **Tech & AI · Daily News**, pick a company or product name from a headline.
+2. Open **Ask the News Desk** and set **Search window** to **24 hours**. For example, if a headline mentions Python, enter “What news is there about Python?” and select **Ask**. Use the name you found in step 1.
 3. Under **Sources**, click a title to open the story in your browser. Pick one claim in the answer and check the wording and date against the original.
 
 ![Local News Desk showing a 24-hour briefing with source links beside each summary and a Worth reading list](assets/news-desk-briefing.png)
