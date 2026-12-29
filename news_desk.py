@@ -150,7 +150,12 @@ def fetch_json(url: str) -> object:
 
 
 def fetch_text(url: str) -> str:
-    with urllib.request.urlopen(url, timeout=25) as response:
+    # Some publishers reject urllib's default user agent even for public RSS.
+    request = urllib.request.Request(url, headers={
+        "User-Agent": "LocalNewsDesk/1.0 (RSS reader)",
+        "Accept": "application/rss+xml, application/xml, text/xml",
+    })
+    with urllib.request.urlopen(request, timeout=25) as response:
         return response.read().decode("utf-8", errors="replace")
 
 
